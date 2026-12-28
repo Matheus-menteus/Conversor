@@ -1,0 +1,31 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Conversor de cotações do Banco Central</title>
+<style>:root{color-scheme:light dark}body{font-family:Arial,sans-serif;max-width:34rem;margin:3rem auto;padding:0 1rem;line-height:1.5}#zona{display:block;border:2px dashed gray;border-radius:12px;padding:2.5rem 1rem;text-align:center;cursor:pointer}#msg{white-space:pre-line}</style></head><body>
+<h1>Conversor de cotações</h1><p>Escolha ou arraste o CSV baixado do Banco Central. O arquivo convertido é baixado automaticamente.</p>
+<label id="zona">Clique aqui ou arraste o arquivo<br><input type="file" id="f" accept=".csv"></label><p id="msg"></p>
+<script>
+const TAB={};"AFN:5:A ETB:9:A THB:15:A PAB:20:A VES:27:A BOB:30:A GHS:35:A CRC:40:A SVC:45:A NIO:51:A DKK:55:A ISK:60:A NOK:65:A SEK:70:A CZK:75:A GMD:90:A DZD:95:A KWD:100:A BHD:105:A IQD:115:A JOD:125:A LYD:130:A MKD:132:A RSD:133:A SDG:134:A TND:135:A SSP:136:A XDR:138:B MAD:139:A AED:145:A STN:149:A AUD:150:B BSD:155:A BMD:160:A CAD:165:A GYD:170:A NAD:173:A BBD:175:A BZD:180:A BND:185:A KYD:190:A SGD:195:A CLF:197:B FJD:200:B HKD:205:A TTD:210:A XCD:215:A USD:220:A JMD:230:A LRD:235:A NZD:245:B SBD:250:B SRD:255:A VND:260:A AMD:275:A CVE:295:A XCG:326:A AWG:328:A HUF:345:A CDF:363:A BIF:365:A KMF:368:A XAF:370:A XOF:372:A XPF:380:A DJF:390:A GNF:398:A MGA:406:A RWF:420:A CHF:425:A HTG:440:A PYG:450:A UAH:460:A JPY:470:A GEL:482:A ALL:490:A HNL:495:A SLL:500:A MDL:503:A RON:506:A GIP:530:B EGP:535:A GBP:540:B FKP:545:B LBP:560:A SHP:570:B SYP:575:A SZL:585:A LSL:603:A AZN:607:A TMT:608:A MZN:622:A ERN:625:A NGN:630:A AOA:635:A TWD:640:A TRY:642:A PEN:660:A BTN:665:A MRO:670:A MRU:671:A TOP:680:B MOP:685:A ARS:706:A CLP:715:A COP:720:A COU:721:B CUP:725:A DOP:730:A PHP:735:A MXN:741:A UYU:745:A BWP:755:B MWK:760:A ZMW:766:A GTQ:770:A MMK:775:A PGK:778:B LAK:780:A ZAR:785:A CNY:795:A CNH:796:A QAR:800:A OMR:805:A YER:810:A IRR:815:A SAR:820:A KHR:825:A MYR:828:A RUB:830:A BYN:831:A TJS:835:A MUR:840:A NPR:845:A SCR:850:A LKR:855:A INR:860:A IDR:865:A MVR:870:A PKR:875:A ILS:880:A KGS:892:A UZS:893:A BDT:905:A WST:912:B KZT:913:A MNT:915:A VUV:920:A KRW:930:A TZS:946:A KES:950:A UGX:955:A SOS:960:A PLN:975:A EUR:978:B XAU:998:A".split(" ").forEach(s=>{const[m,c,t]=s.split(":");TAB[m]={c:+c,t,n:m==="XDR"?"SDR":m}});
+function linha(l){const r=[];let v="",q=false;for(const ch of l){if(ch=='"')q=!q;else if(ch==","&&!q){r.push(v);v=""}else v+=ch}r.push(v);return r}
+// só acrescenta zeros: nenhum valor é arredondado
+function num(s){if(!/^\d+(,\d+)?$/.test(s))throw Error("Número inesperado: "+s);let[i,d=""]=s.split(",");let min=4;if(i==="0"&&/[1-9]/.test(d))min=Math.max(4,d.search(/[1-9]/)+4);return i+","+d.padEnd(min,"0")}
+function converter(txt){
+ const L=txt.replace(/^\uFEFF/,"").split(/\r?\n/).filter(x=>x.trim());
+ const cab=linha(L.shift()||"");
+ const nomes="dataCotacao codigoSwift paridadeCompra paridadeVenda taxaCompra taxaVenda".split(" ");
+ const ix=nomes.map(n=>{const i=cab.indexOf(n);if(i<0)throw Error("Coluna não encontrada: "+n+". O Banco Central pode ter mudado o formato de novo.");return i});
+ const rows=[],novas=[],zeros=[],datas=new Set(),vistas=new Set();
+ for(const l of L){const c=linha(l);const[data,m,pc,pv,tc,tv]=ix.map(i=>(c[i]||"").trim());
+  const d=data.match(/^(\d{4})-(\d\d)-(\d\d)$/);if(!d)throw Error("Data inesperada: "+data);
+  const i=TAB[m];if(!i){novas.push(m);continue}
+  vistas.add(m);datas.add(data);if(tc==="0"||tv==="0")zeros.push(i.n);
+  rows.push({k:data,c:i.c,s:[d[3]+d[2]+d[1],i.c,i.t,i.n,num(tc),num(tv),num(pc),num(pv)].join(";")})}
+ if(!rows.length)throw Error("Nenhuma cotação encontrada.");
+ rows.sort((a,b)=>a.k.localeCompare(b.k)||a.c-b.c);
+ const u=[...datas].sort().pop().split("-");
+ return{csv:rows.map(r=>r.s).join("\n")+"\n",nome:"cotacaoTodasAsMoedas_"+u[2]+u[1]+u[0]+".csv",n:rows.length,datas:datas.size,novas,zeros,faltam:Object.keys(TAB).filter(m=>!vistas.has(m))}}
+
+const msg=document.getElementById("msg"),f=document.getElementById("f");
+async function abrir(a){if(!a)return;try{const r=converter(await a.text());const l=document.createElement("a");l.href=URL.createObjectURL(new Blob([r.csv],{type:"text/csv"}));l.download=r.nome;l.click();
+let t="Pronto: "+r.nome+" ("+r.n+" linhas).";if(r.datas>1)t+="\nAtenção: o arquivo tem "+r.datas+" datas.";if(r.zeros.length)t+="\nAtenção: taxa zerada no arquivo do BC: "+r.zeros.join(", ");if(r.faltam.length)t+="\nAtenção: moedas ausentes: "+r.faltam.join(", ");if(r.novas.length)t+="\nAtenção: moedas sem código, ficaram de fora: "+r.novas.join(", ");msg.textContent=t}catch(e){msg.textContent="Erro: "+e.message}f.value=""}
+f.onchange=()=>abrir(f.files[0]);
+document.ondragover=e=>e.preventDefault();document.ondrop=e=>{e.preventDefault();abrir(e.dataTransfer.files[0])};
+</script></body></html>
